@@ -1,0 +1,49 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip game files if needed
+        run: |
+          if [ -f shadow-bridge.zip ] && [ ! -f main.py ]; then
+            unzip -q shadow-bridge.zip -d /tmp/sb
+            cp -r /tmp/sb/shadow-bridge/. .
+          fi
+          ls
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool \
+            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake libffi-dev libssl-dev
+
+      - name: Install Buildozer
+        run: pip install --upgrade buildozer "cython<3" setuptools
+
+      - name: Cache Buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec', 'shadow-bridge.zip') }}
+
+      - name: Build debug APK
+        run: yes | buildozer -v android debug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadow-bridge-apk
+          path: bin/*.apk
